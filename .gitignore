@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+output/
+logs/
+*.log
+proxies*.txt
+.env
+.DS_Store

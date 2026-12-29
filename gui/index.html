@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Google Maps Scraper</title>
+<link rel="stylesheet" href="/gui/style.css">
+</head>
+<body>
+<div class="wallpaper" aria-hidden="true">
+  <div class="grain"></div>
+</div>
+
+<div class="window">
+  <header class="titlebar glass">
+    <div class="brand">
+      <div>
+        <div class="title">Google Maps Scraper</div>
+        <div class="subtitle">DRVN · business listings to CSV</div>
+      </div>
+    </div>
+    <div class="mode-pill" id="statusPill" data-s="idle">
+      <span class="dot"></span><span id="statusPillText">Ready</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- LEFT: queries + settings -->
+    <section class="col left">
+      <div class="card glass">
+        <div class="card-h"><h2>Search queries</h2><span class="hint" id="queryCount">0 searches</span></div>
+        <div class="file-row">
+          <div class="file-chip" id="qfChip" title="">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M8 13h8M8 17h5"/></svg>
+            <div class="file-meta"><div class="file-name" id="qfName">queries.txt</div><div class="file-path" id="qfPath"></div></div>
+          </div>
+          <button class="btn" id="qfChoose">Choose…</button>
+        </div>
+        <textarea id="queries" class="queries" rows="8" spellcheck="false" placeholder="One search per line, e.g.&#10;plumbers in Austin TX&#10;dentists in Miami FL"></textarea>
+        <div class="drop" id="dropZone">or drop a .txt list of searches here</div>
+        <input type="file" id="fileInput" accept=".txt,text/plain" hidden>
+
+        <details class="more gen" id="usGen">
+          <summary>US State &amp; City generator <span class="hint" id="usGenHint">keyword × every city over 5,000 people</span></summary>
+          <div class="gen-body">
+            <label class="field"><span>Keyword(s) <em class="hint">one or more, separated by commas</em></span>
+              <input id="usKeywords" spellcheck="false" placeholder="e.g. Plumber   or   Plumber, Drain cleaning" autocomplete="off"></label>
+
+            <div class="gen-label-row">
+              <span class="label">States <em class="hint" id="usStateCount">none selected</em></span>
+              <span class="gen-mini-actions"><button type="button" class="btn small" id="usAll">Select all states</button><button type="button" class="btn small ghost" id="usClear">Clear</button></span>
+            </div>
+            <div class="state-grid" id="usStates" role="group" aria-label="US states"></div>
+
+            <div class="grid2 top-gap-sm">
+              <label class="field"><span>Minimum population</span><input id="usMinPop" type="number" min="5000" step="1000" value="5000"></label>
+              <label class="field"><span>Sort order</span>
+                <select id="usSort" class="select"><option value="population">Largest cities first</option><option value="alpha">A–Z by city name</option></select>
+              </label>
+            </div>
+            <div class="chips-row" id="usPresets">
+              <button type="button" class="pchip on" data-pop="5000">5k+</button>
+              <button type="button" class="pchip" data-pop="10000">10k+</button>
+              <button type="button" class="pchip" data-pop="25000">25k+</button>
+              <button type="button" class="pchip" data-pop="50000">50k+</button>
+              <button type="button" class="pchip" data-pop="100000">100k+</button>
+            </div>
+
+            <div class="gen-preview" id="usPreview">
+              <div class="gen-summary" id="usSummary">Enter a keyword and pick states to preview the searches.</div>
+              <div class="gen-examples" id="usExamples"></div>
+            </div>
+            <div class="row-actions">
+              <button type="button" class="btn primary" id="usReplace">Replace searches</button>
+              <button type="button" class="btn" id="usAppend">Append to searches</button>
+            </div>
+            <div class="gen-src hint" id="usSource"></div>
+          </div>
+        </details>
+        <div class="row-actions top-gap">
+          <button class="btn" id="qSave">Save to file</button>
+          <button class="btn ghost" id="qReload">Reload file</button>
+          <span class="saved" id="qNote"></span>
+        </div>
+        <div class="note" id="inlineNote" hidden></div>
+      </div>
+
+      <div class="card glass">
+        <div class="card-h"><h2>Scrape settings</h2><span class="hint">saved to config.yaml</span></div>
+        <div class="grid2">
+          <label class="field"><span>Max results per search</span><input id="max_results" type="number" min="1" max="200"></label>
+          <label class="field"><span>Concurrency</span><input id="concurrency" type="number" min="1" max="8"></label>
+          <label class="field"><span>Delay between actions · min (s)</span><input id="delay_min" type="number" min="0" step="0.5"></label>
+          <label class="field"><span>Delay between actions · max (s)</span><input id="delay_max" type="number" min="0" step="0.5"></label>
+          <label class="field"><span>Delay between searches · min (s)</span><input id="query_delay_min" type="number" min="0" step="0.5"></label>
+          <label class="field"><span>Delay between searches · max (s)</span><input id="query_delay_max" type="number" min="0" step="0.5"></label>
+        </div>
+        <div class="toggles">
+          <label class="switch-row"><input type="checkbox" id="headed"><span class="switch"></span><span>Show browser window <em>(headed)</em></span></label>
+          <label class="switch-row"><input type="checkbox" id="details"><span class="switch"></span><span>Open listing page for missing details <em>(slower)</em></span></label>
+          <label class="switch-row"><input type="checkbox" id="dedupe"><span class="switch"></span><span>Remove duplicates</span></label>
+          <label class="switch-row"><input type="checkbox" id="skip_sponsored"><span class="switch"></span><span>Skip sponsored ads</span></label>
+        </div>
+        <p class="hint details-hint">Full details (website, phone, full address, weekly hours, plus code) are pulled automatically from the search page, with no extra page loads. Turn on “Open listing page for missing details” only as a slower fallback for places still missing details.</p>
+
+        <div class="sub-h">Output</div>
+        <div class="grid2">
+          <label class="field span2"><span>Output CSV <em class="hint">{timestamp} = run time</em></span><input id="output" spellcheck="false"></label>
+          <label class="field"><span>File mode</span>
+            <select id="output_mode" class="select"><option value="new">New file each run</option><option value="append">Append to the file</option></select>
+          </label>
+          <label class="field"><span>Language / region</span>
+            <div class="pair"><input id="hl" spellcheck="false" title="language, e.g. en"><input id="gl" spellcheck="false" title="region, e.g. us"></div>
+          </label>
+        </div>
+
+        <details class="more" id="proxyDetails">
+          <summary>Proxies <span class="hint" id="proxyHint">optional</span></summary>
+          <label class="field"><span>Proxy list <em class="hint">one per line, rotated per search</em></span><textarea id="proxies" class="mono" rows="4" spellcheck="false" placeholder="http://host:port&#10;http://user:pass@host:port&#10;socks5://host:port"></textarea></label>
+          <label class="field"><span>Proxy file <em class="hint">optional, one proxy per line</em></span>
+            <div class="pair"><input id="proxy_file" spellcheck="false" placeholder="e.g. proxies.txt"><button class="btn" id="pfChoose">Choose…</button></div>
+          </label>
+        </details>
+
+        <details class="more">
+          <summary>Advanced</summary>
+          <div class="grid2">
+            <label class="field"><span>Retries per search</span><input id="retries" type="number" min="0"></label>
+            <label class="field"><span>Captcha wait (s)</span><input id="captcha_backoff" type="number" min="0"></label>
+            <label class="field"><span>Page timeout (s)</span><input id="timeout" type="number" min="5"></label>
+          </div>
+          <div class="toggles">
+            <label class="switch-row"><input type="checkbox" id="stop_on_captcha"><span class="switch"></span><span>Stop the run on a captcha</span></label>
+            <label class="switch-row"><input type="checkbox" id="block_resources"><span class="switch"></span><span>Skip images and fonts <em>(faster)</em></span></label>
+          </div>
+        </details>
+
+        <div class="row-actions top-gap">
+          <button class="btn" id="saveBtn">Save settings</button>
+          <button class="btn ghost" id="revertBtn">Reload from config.yaml</button>
+          <span class="saved" id="savedNote"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT: run + results -->
+    <section class="col right">
+      <div class="card glass run-card">
+        <div class="run-top">
+          <div class="run-info">
+            <div class="mode-title" id="runTitle">Ready to scrape</div>
+            <div class="mode-sub" id="runSub">Rows are written to the CSV as they are found, so stopping keeps everything scraped so far.</div>
+          </div>
+          <label class="switch-row"><input type="checkbox" id="resume"><span class="switch"></span><span>Resume<em>skip finished searches</em></span></label>
+        </div>
+        <div class="run-actions">
+          <button class="btn primary big" id="startBtn">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M7 5v14l11-7z"/></svg>
+            <span id="startLabel">Start scraping</span>
+          </button>
+          <button class="btn danger big" id="stopBtn" disabled>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+            Stop
+          </button>
+        </div>
+        <div class="progress-note" id="progressNote" hidden></div>
+        <div class="resume-tip" id="resumeTip" hidden></div>
+      </div>
+
+      <div class="card glass progress-card">
+        <div class="card-h">
+          <h2>Progress</h2>
+          <span class="state-badge" id="stateBadge">Idle</span>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="stat-v" id="statQuery" title="">—</div><div class="stat-k">Current search</div></div>
+          <div class="stat"><div class="stat-v" id="statRows">0</div><div class="stat-k">Rows scraped</div></div>
+          <div class="stat"><div class="stat-v" id="statDone">0 / 0</div><div class="stat-k">Searches done</div></div>
+          <div class="stat"><div class="stat-v" id="statTime">0:00</div><div class="stat-k">Elapsed</div></div>
+        </div>
+        <div class="progress-line">
+          <div class="bar"><div class="bar-fill" id="barFill"></div></div>
+          <div class="progress-text" id="progressText">0%</div>
+        </div>
+        <div class="chips" id="chips"></div>
+        <div class="qlist" id="qlist" hidden></div>
+      </div>
+
+      <div class="card glass results-card">
+        <div class="card-h">
+          <h2>Results <span class="hint" id="resultsCount"></span></h2>
+          <input id="filter" class="filter" placeholder="Filter results" spellcheck="false">
+        </div>
+        <div class="table-wrap">
+          <table class="sites" id="resultsTable">
+            <thead><tr><th class="c-n">#</th><th>Business</th><th>Category</th><th>Rating</th><th>Phone</th><th>Website</th></tr></thead>
+            <tbody id="resultsBody"><tr class="empty"><td colspan="6">No results yet. Add searches and press Start scraping.</td></tr></tbody>
+          </table>
+        </div>
+        <div class="out-path" id="outPath"></div>
+      </div>
+
+      <div class="card glass outputs">
+        <div class="out-actions">
+          <button class="btn" data-open="csv">Open output CSV</button>
+          <button class="btn" data-open="output">Open output folder</button>
+          <button class="btn ghost" data-open="folder">Project folder</button>
+          <button class="btn ghost" data-open="log">Scraper log</button>
+        </div>
+        <details class="logbox"><summary>Activity log</summary><pre id="log"></pre></details>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- file browser -->
+<div class="modal-bg" id="fileModal" hidden>
+  <div class="modal glass">
+    <div class="modal-h"><h3 id="fileModalTitle">Choose a queries file</h3><button class="icon-btn" data-close="fileModal">✕</button></div>
+    <div class="pathbar"><button class="btn small" id="upBtn">↑ Up</button><button class="btn small" id="homeBtn">Home</button><span id="dirLabel"></span></div>
+    <div class="filelist" id="fileList"></div>
+    <div class="modal-f">
+      <input id="manualPath" placeholder="Or paste a full path, e.g. /Users/you/Documents/searches.txt">
+      <button class="btn" id="manualUse">Use path</button>
+      <button class="btn" id="uploadBtn">Upload a file…</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+<script src="/gui/app.js"></script>
+</body>
+</html>

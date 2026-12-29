@@ -1,0 +1,16 @@
+#!/bin/bash
+# Double-click launcher. The app bundle lives inside the gmaps-scraper folder.
+APP_DIR="$(cd "$(dirname "$0")" && pwd)"
+PROJECT_DIR="$(cd "$APP_DIR/../../.." && pwd)"
+if [ ! -f "$PROJECT_DIR/gui_app.py" ]; then
+  osascript -e 'display alert "Google Maps Scraper" message "Keep Google Maps Scraper.app inside the gmaps-scraper folder."'
+  exit 1
+fi
+cd "$PROJECT_DIR"
+if [ ! -x .venv/bin/python ]; then
+  # First launch: run setup in Terminal so progress is visible.
+  osascript -e "tell application \"Terminal\" to do script \"cd '$PROJECT_DIR' && ./setup.sh && ./gui.sh\"" -e 'tell application "Terminal" to activate'
+  exit 0
+fi
+mkdir -p logs
+exec ./gui.sh >> "$PROJECT_DIR/logs/gui.log" 2>&1

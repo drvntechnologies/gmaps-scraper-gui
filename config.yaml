@@ -1,0 +1,80 @@
+# Google Maps scraper settings. Command-line options override these.
+
+# Searches to run (you can also list them in queries.txt, one per line).
+queries:
+  - plumbers in Austin TX
+  - dentists in Miami FL
+
+# Optional extra list of queries, one per line (# lines are ignored).
+queries_file: queries.txt
+
+# How many results to collect per query. Google Maps usually stops around 120.
+max_results: 20
+
+# Columns to write, in this order. Remove any you don't need.
+fields:
+  - query
+  - name
+  - category
+  - rating
+  - review_count
+  - address
+  - phone
+  - website
+  - hours
+  - price_level
+  - plus_code
+  - latitude
+  - longitude
+  - place_id
+  - cid
+  - sponsored
+  - google_maps_url
+  - scraped_at
+
+# Output CSV. {timestamp} is replaced with the run time. Relative paths are
+# relative to this config file's folder.
+output: output/gmaps_{timestamp}.csv
+output_mode: new        # new = fresh file each run, append = add to the file
+dedupe: true            # skip places already in the CSV (by place ID / URL)
+
+# Resume: when true, queries finished earlier are skipped (progress is kept in
+# output/.progress.json). Same as passing --resume.
+resume: false
+
+# Full details (full address, phone, website, weekly hours, plus code) are read
+# automatically from the search results page itself, with no extra page loads.
+# details: false (default, fast) = never open listing pages.
+# details: true = also open a listing page, but only for places whose details are
+#   still missing after that (slower fallback).
+details: false
+
+skip_sponsored: false   # true = skip ads marked "Sponsored"
+
+# Random pause (seconds) between actions, and between queries.
+delay_min: 1.5
+delay_max: 3.5
+query_delay_min: 5
+query_delay_max: 12
+
+concurrency: 1          # queries at the same time. Keep at 1 to avoid blocks.
+
+hl: en                  # language
+gl: us                  # region
+
+# Optional proxies, rotated for each query / retry.
+# Formats: http://host:port, http://user:pass@host:port, socks5://host:port,
+#          host:port, host:port:user:pass
+proxies: []
+# proxy_file: proxies.txt
+
+retries: 3              # retries per query after an error or captcha
+captcha_backoff: 60     # seconds to wait after a captcha when no proxy is set (x attempt)
+stop_on_captcha: false  # true = stop the whole run when a captcha appears
+
+block_resources: true   # skip images/fonts to be faster
+block_map_tiles: true   # also skip map tiles and tracking pings (not needed for the list)
+detail_concurrency: 3   # listing pages opened at once (only used when details: true)
+headless: true          # false = show the browser (or pass --headed)
+timeout: 45             # page load timeout in seconds
+log_file: logs/scraper.log
